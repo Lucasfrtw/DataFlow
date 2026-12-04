@@ -1,0 +1,7 @@
+customer_id,name,email,amount
+001,Avery,AVERY@example.com,100.49
+002,Jordan,jordan@example.com,200.00
+003,Morgan,morgan@example.com,115.00
+001,Duplicate,duplicate@example.com,25.00
+004,Invalid,not-an-email,10.00
+005,Invalid Amount,valid@example.com,NaN
