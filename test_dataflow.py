@@ -34,4 +34,15 @@ class Tests(unittest.TestCase):
             with self.assertRaises(FileExistsError):process(source,out)
             self.assertEqual((out/'clean.csv').read_bytes(),before)
 
+    def test_multiline_row_numbers_and_invalid_csv(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d);source=folder/'input.csv'
+            source.write_text('customer_id,name,email,amount\n1,"A\nB",a@example.com,1\n2,C,invalid,2\n')
+            process(source,folder/'out')
+            with (folder/'out/rejected.csv').open(newline='') as f:
+                self.assertEqual(next(csv.DictReader(f))['line'],'4')
+            source.write_text('customer_id,name,email,amount\n1,"broken,a@example.com,1\n')
+            with self.assertRaises(csv.Error):process(source,folder/'bad')
+            self.assertFalse((folder/'bad').exists())
+
 if __name__=='__main__': unittest.main()
