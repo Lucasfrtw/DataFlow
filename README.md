@@ -1,5 +1,7 @@
 # DataFlow
 
+![DataFlow — project workflow](assets/overview.svg)
+
 Turn messy customer spreadsheets into clean, auditable CSV exports and a reconciliation report.
 
 ## Example
