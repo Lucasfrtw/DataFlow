@@ -23,4 +23,15 @@ class Tests(unittest.TestCase):
             folder=Path(d); source=folder/'input.csv';source.write_text('customer_id,name,email,amount\n1,A,a@example.com,NaN\n2,B,b@example.com,1.999\n')
             self.assertEqual(process(source,folder/'out')['rejected_rows'],2)
 
+    def test_duplicate_header_and_existing_outputs(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d);source=folder/'input.csv';out=folder/'out'
+            source.write_text('customer_id,name,email,email,amount\n1,A,a@example.com,b@example.com,1\n')
+            with self.assertRaises(ValueError):process(source,out)
+            source.write_text('customer_id,name,email,amount\n1,A,a@example.com,1\n')
+            process(source,out)
+            before=(out/'clean.csv').read_bytes()
+            with self.assertRaises(FileExistsError):process(source,out)
+            self.assertEqual((out/'clean.csv').read_bytes(),before)
+
 if __name__=='__main__': unittest.main()

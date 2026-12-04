@@ -1,14 +1,31 @@
-# DataFlow — Customer data quality pipeline
+# DataFlow
 
-Convert messy customer CSV files into validated records, an actionable rejection report and machine-readable metrics. Designed as a small-business ETL portfolio demonstration.
+Turn messy customer spreadsheets into clean, auditable CSV exports and a reconciliation report.
 
-## Quick start (Python 3.11+)
+## Example
+
 ```sh
-python dataflow.py samples/customers.csv --output output
+python dataflow.py samples/customers.csv --output example-run
+```
+
+The included fictional dataset contains six rows: three valid records totaling 415.49, one duplicate, one invalid email and one invalid amount.
+
+| Output | Contents |
+| --- | --- |
+| clean.csv | Normalized and validated records |
+| rejected.csv | Rejected records with original row numbers and reasons |
+| report.json | Accepted/rejected totals and monetary reconciliation |
+
+## Run
+
+Python 3.11+, standard library only. Use a new output directory for each run; existing reports are not overwritten.
+
+```sh
 python -m unittest discover -v
 ```
 
-Outputs: clean.csv, rejected.csv and report.json. Input columns: customer_id, name, email, amount. Duplicate IDs, invalid emails and invalid monetary values are rejected. Decimal arithmetic avoids floating-point rounding errors. Spreadsheet formula prefixes are escaped in exports.
+## Validation rules
 
-## Design
-The pipeline validates each row, records explicit rejection reasons, and emits an audit summary. Input stays local. Sample records are fictional. This is an independent, AI-assisted portfolio project, not a client deployment. It currently processes files in memory; streaming and Excel support are possible extensions.
+Unique customer ID, nonempty name, email syntax, nonnegative decimal amount with at most two decimal places, consistent CSV headers. Spreadsheet formula prefixes are escaped on export.
+
+All processing is local. The current implementation holds records in memory and does not verify that email addresses exist. This is a portfolio demonstration, not a client deployment.
