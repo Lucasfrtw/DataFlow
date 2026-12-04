@@ -2,6 +2,8 @@ import argparse
 import csv
 import json
 import re
+import os
+import tempfile
 from pathlib import Path
 from decimal import Decimal, InvalidOperation
 
@@ -15,10 +17,15 @@ def process(source: Path, output: Path) -> dict:
     accepted, rejected, seen = [], [], set()
     total = Decimal('0')
     with source.open(encoding='utf-8-sig', newline='') as f:
-        reader = csv.DictReader(f)
+        reader = csv.DictReader(f, strict=True)
         if not reader.fieldnames or len(set(reader.fieldnames)) != len(reader.fieldnames) or not set(FIELDS).issubset(reader.fieldnames):
             raise ValueError('Required columns: ' + ', '.join(FIELDS))
-        for line, raw in enumerate(reader, start=2):
+        while True:
+            line = reader.line_num + 1
+            try:
+                raw = next(reader)
+            except StopIteration:
+                break
             row = {key: (raw.get(key) or '').strip() for key in FIELDS}
             row['email'] = row['email'].lower()
             reasons = []
@@ -48,15 +55,26 @@ def process(source: Path, output: Path) -> dict:
             raise FileExistsError(f'Output already exists: {output/filename}')
     def safe(value):
         return "'"+value if isinstance(value,str) and value.startswith(('=','+','-','@','\t','\r','\n')) else value
-    for filename, fields, rows in [('clean.csv',FIELDS,accepted),('rejected.csv',('line',*FIELDS,'reason'),rejected)]:
-        with (output/filename).open('x',encoding='utf-8',newline='') as f:
-            writer=csv.DictWriter(f,fieldnames=fields);writer.writeheader();writer.writerows({k:safe(v) for k,v in row.items()} for row in rows)
-    with (output/'report.json').open('x',encoding='utf-8') as f:
-        f.write(json.dumps(report,indent=2)+'\n')
+    with tempfile.TemporaryDirectory(prefix='.dataflow-', dir=output) as directory:
+        staging = Path(directory)
+        for filename, fields, rows in [('clean.csv',FIELDS,accepted),('rejected.csv',('line',*FIELDS,'reason'),rejected)]:
+            with (staging/filename).open('x',encoding='utf-8',newline='') as f:
+                writer=csv.DictWriter(f,fieldnames=fields);writer.writeheader();writer.writerows({k:safe(v) for k,v in row.items()} for row in rows)
+        (staging/'report.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+        published = []
+        try:
+            for filename in ('clean.csv','rejected.csv','report.json'):
+                destination = output/filename
+                os.link(staging/filename, destination)
+                published.append(destination)
+        except OSError:
+            for destination in published:
+                destination.unlink(missing_ok=True)
+            raise
     return report
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__)
+    parser=argparse.ArgumentParser(description='Validate a customer CSV and produce reconciliation reports.')
     parser.add_argument('source',type=Path);parser.add_argument('--output',type=Path,default=Path('output'))
     args=parser.parse_args()
     try: print(json.dumps(process(args.source,args.output),indent=2))
